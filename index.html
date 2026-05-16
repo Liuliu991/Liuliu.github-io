@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>俄罗斯方块</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,sans-serif;}
+body{background:#101010;color:#fff;display:flex;justify-content:center;padding:6px 0;}
+.container{width:100%;max-width:420px;}
+
+#welcome{position:fixed;top:0;left:0;width:100%;height:100%;background:#000;display:flex;align-items:center;justify-content:center;z-index:999;}
+.welcome-box{background:#1a1a1a;padding:30px;border-radius:16px;text-align:center;}
+.welcome-box h2{margin-bottom:20px;font-size:22px;}
+#nickInput{padding:12px 14px;width:220px;border-radius:10px;border:none;font-size:16px;margin-bottom:16px;}
+.welcome-box button{padding:12px 24px;background:#4F46E5;color:white;border:none;border-radius:10px;font-size:16px;}
+
+#gameOver{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.85);display:none;align-items:center;justify-content:center;z-index:998;}
+.gameOverBox{background:#222;padding:40px;border-radius:20px;text-align:center;}
+.gameOverBox h1{color:#f44;margin-bottom:20px;}
+.gameOverBox p{font-size:18px;margin-bottom:12px;}
+.gameOverBox button{padding:12px 24px;background:#4F46E5;color:white;border:none;border-radius:10px;font-size:16px;}
+
+.game-area{display:flex;gap:8px;margin-bottom:10px;}
+#canvas{border:2px solid #333;border-radius:10px;background:#000;}
+.info{flex:1;display:flex;flex-direction:column;gap:8px;}
+.panel{background:#1a1a1a;padding:12px;border-radius:10px;margin-top:8px;}
+.panel h3{font-size:16px;margin-bottom:8px;}
+.mini-box{background:#151515;padding:10px;border-radius:8px;text-align:center;}
+.mini-box p{font-size:14px;margin-bottom:4px;}
+.mini-box canvas{background:#000;border:1px solid #333;border-radius:6px;margin:6px 0;}
+.mini-box button{padding:6px 10px;background:#333;color:#fff;border:none;border-radius:6px;font-size:13px;}
+
+.controls{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:10px 0;}
+.btn{padding:20px 8px;font-size:18px;font-weight:bold;border:none;border-radius:12px;color:white;background:#2a2a2a;touch-action:manipulation;}
+.btn:active{background:#555;transform:scale(0.96);}
+.btn-rotate{grid-column:3;grid-row:1;background:#6366F1;}
+.btn-left{grid-column:1;grid-row:2;background:#3B82F6;}
+.btn-down{grid-column:2;grid-row:2;background:#6366F1;}
+.btn-right{grid-column:3;grid-row:2;background:#3B82F6;}
+.btn-drop{grid-column:1;grid-row:3;background:#EC4899;}
+.btn-clear{grid-column:2;grid-row:3;background:#EF4444;}
+.btn-hold{grid-column:3;grid-row:3;background:#10B981;}
+
+.code-box{word-break:break-all;background:#222;padding:10px;border-radius:8px;margin:8px 0;}
+.row{display:flex;gap:8px;margin:8px 0;align-items:center;}
+.row input{flex:1;padding:10px;border-radius:8px;border:none;}
+.row button{padding:10px 12px;background:#4F46E5;color:white;border:none;border-radius:8px;white-space:nowrap;}
+#adminPanel{display:none;}
+ul{padding-left:20px;margin:8px 0;font-size:14px;line-height:1.5;}
+</style>
+</head>
+
+<body>
+
+<div id="welcome">
+  <div class="welcome-box">
+    <h2>俄罗斯方块</h2>
+    <input id="nickInput" placeholder="请输入昵称" autocomplete="off">
+    <br>
+    <button onclick="startGame()">开始游戏</button>
+  </div>
+</div>
+
+<div id="gameOver">
+  <div class="gameOverBox">
+    <h1>游戏结束</h1>
+    <p>本局分数：<span id="finalScore">0</span></p>
+    <p>金币已保存</p>
+    <br>
+    <button onclick="restartGame()">继续游戏</button>
+  </div>
+</div>
+
+<div class="container">
+  <div class="game-area">
+    <canvas id="canvas" width="180" height="360"></canvas>
+    <div class="info">
+      <div class="mini-box">
+        <p>分数: <span id="score">0</span></p>
+        <p>金币: <span id="coin">0</span></p>
+        <p>清除: <span id="itemClear">0</span></p>
+      </div>
+      <div class="mini-box">
+        <p>暂存</p>
+        <canvas id="holdCanvas" width="80" height="80"></canvas>
+        <button onclick="swapHold()">交换</button>
+      </div>
+      <div class="mini-box">
+        <p>下一个</p>
+        <canvas id="nextCanvas" width="80" height="80"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn btn-rotate" onclick="rotate()">旋转</button>
+    <button class="btn btn-left" onclick="moveLeft()">←</button>
+    <button class="btn btn-down" onclick="moveDown()">↓</button>
+    <button class="btn btn-right" onclick="moveRight()">→</button>
+    <button class="btn btn-drop" onclick="dropFast()">落地</button>
+    <button class="btn btn-clear" onclick="useClear()">清除</button>
+    <button class="btn btn-hold" onclick="swapHold()">暂存</button>
+  </div>
+
+  <div class="panel">
+    <h3>兑换中心</h3>
+    <div class="row">
+      <input id="cdkInput" placeholder="输入兑换码" autocomplete="off">
+      <button onclick="redeemCDK()">兑换</button>
+    </div>
+    <button onclick="buyClear()" style="width:100%;margin-top:6px;padding:10px;background:#F59E0B;border:none;color:white;border-radius:8px;">
+      100金币兑换清除道具×1
+    </button>
+  </div>
+
+  <div class="panel" id="adminPanel">
+    <h3>管理员面板</h3>
+    <p>可生成物品：</p>
+    <ul>
+      <li>clear    - 清除道具×1</li>
+      <li>coin100  - 金币×100</li>
+      <li>coin300  - 金币×300</li>
+    </ul>
+    <div class="row">
+      <input id="itemType" value="clear" placeholder="物品类型">
+      <button onclick="generateCDK()">生成</button>
+    </div>
+    <div class="code-box" id="codeText"></div>
+    <button onclick="copyCode()" style="width:100%;background:#10B981;color:white;padding:10px;border:none;border-radius:8px;">复制兑换码</button>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const holdCtx = document.getElementById('holdCanvas').getContext('2d');
+const nextCtx = document.getElementById('nextCanvas').getContext('2d');
+
+const ROW = 20, COL = 10, SIZE = 18;
+const STORAGE_KEY = "tetris_save";
+
+let board = Array.from({length:ROW},()=>Array(COL).fill(0));
+let score = 0;
+let coin = 0;
+let itemClear = 0;
+let cur, next, hold = null;
+let canHold = true;
+let gameOver = false;
+let usedCDK = new Set();
+let nickname = '';
+
+const shapes = [
+  [[1,1,1,1]],
+  [[1,1],[1,1]],
+  [[1,1,1],[0,1,0]],
+  [[1,1,1],[1,0,0]],
+  [[1,1,1],[0,0,1]],
+  [[1,1,0],[0,1,1]],
+  [[0,1,1],[1,1,0]]
+];
+const colors = ['#0ff','#ff0','#a0f','#0f0','#f00','#00f','#f80'];
+
+// ======================================
+// 本地存储核心
+// ======================================
+function loadSave() {
+  let data = localStorage.getItem(STORAGE_KEY);
+  if (!data) return;
+  try {
+    let obj = JSON.parse(data);
+    coin = obj.coin || 0;
+    itemClear = obj.itemClear || 0;
+    usedCDK = new Set(obj.usedCDK || []);
+    nickname = obj.nickname || '';
+    updateUI();
+  } catch(e) {}
+}
+
+function saveGame() {
+  let data = {
+    coin: coin,
+    itemClear: itemClear,
+    usedCDK: Array.from(usedCDK),
+    nickname: nickname
+  };
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+// ======================================
+// 方块与绘制
+// ======================================
+function randShape(){
+  let i = Math.floor(Math.random()*shapes.length);
+  return {
+    shape: JSON.parse(JSON.stringify(shapes[i])),
+    color: colors[i],
+    x: Math.floor(COL/2)-1,
+    y: 0
+  };
+}
+
+function block(ctx,x,y,c){
+  ctx.fillStyle = c;
+  ctx.fillRect(x*SIZE, y*SIZE, SIZE-1, SIZE-1);
+}
+
+function miniBlock(ctx,x,y,c){
+  ctx.fillStyle = c;
+  ctx.fillRect(x*20+10, y*20+10, 18, 18);
+}
+
+function drawBoard(){
+  ctx.fillStyle='#000';ctx.fillRect(0,0,canvas.width,canvas.height);
+  for(let r=0;r<ROW;r++){
+    for(let c=0;c<COL;c++){
+      if(board[r][c]) block(ctx,c,r,board[r][c]);
+    }
+  }
+  if(cur){
+    cur.shape.forEach((row,y)=>{
+      row.forEach((v,x)=>{
+        if(v) block(ctx, cur.x+x, cur.y+y, cur.color);
+      });
+    });
+  }
+}
+
+function drawNext(){
+  nextCtx.fillStyle='#000';nextCtx.fillRect(0,0,80,80);
+  next.shape.forEach((row,y)=>{
+    row.forEach((v,x)=>{
+      if(v) miniBlock(nextCtx,x,y,next.color);
+    });
+  });
+}
+
+function drawHold(){
+  holdCtx.fillStyle='#000';holdCtx.fillRect(0,0,80,80);
+  if(hold){
+    hold.shape.forEach((row,y)=>{
+      row.forEach((v,x)=>{
+        if(v) miniBlock(holdCtx,x,y,hold.color);
+      });
+    });
+  }
+}
+
+// ======================================
+// 碰撞与消除
+// ======================================
+function collide(nx, ny, ns){
+  for(let y=0;y<ns.length;y++){
+    for(let x=0;x<ns[y].length;x++){
+      if(ns[y][x]){
+        let rx = nx+x, ry=ny+y;
+        if(rx<0 || rx>=COL || ry>=ROW) return true;
+        if(ry>=0 && board[ry][rx]) return true;
+      }
+    }
+  }
+  return false;
+}
+
+function merge(){
+  cur.shape.forEach((row,y)=>{
+    row.forEach((v,x)=>{
+      if(v) board[cur.y+y][cur.x+x] = cur.color;
+    });
+  });
+}
+
+function clearLines(){
+  let lines = 0;
+  for(let r=ROW-1;r>=0;r--){
+    if(board[r].every(v=>v)){
+      board.splice(r,1);
+      board.unshift(Array(COL).fill(0));
+      r++; lines++;
+    }
+  }
+  if(lines>0){
+    score += lines*100;
+    coin += lines*50;
+    updateUI();
+    saveGame();
+  }
+}
+
+// ======================================
+// UI与游戏状态
+// ======================================
+function updateUI(){
+  document.getElementById('score').textContent = score;
+  document.getElementById('coin').textContent = coin;
+  document.getElementById('itemClear').textContent = itemClear;
+}
+
+function triggerGameOver(){
+  gameOver = true;
+  document.getElementById('finalScore').textContent = score;
+  document.getElementById('gameOver').style.display = 'flex';
+}
+
+function newPiece(){
+  cur = next;
+  next = randShape();
+  drawNext();
+  drawBoard();
+
+  if(collide(cur.x, cur.y, cur.shape)){
+    triggerGameOver();
+    return;
+  }
+  canHold = true;
+}
+
+function resetGameState(){
+  board = Array.from({length:ROW},()=>Array(COL).fill(0));
+  score = 0;
+  hold = null;
+  canHold = true;
+  gameOver = false;
+  next = randShape();
+  newPiece();
+  drawHold();
+  updateUI();
+}
+
+// ======================================
+// 操作
+// ======================================
+function moveDown(){
+  if(gameOver) return;
+  if(!collide(cur.x, cur.y+1, cur.shape)) cur.y++;
+  else lock();
+  drawBoard();
+}
+
+function moveLeft(){
+  if(gameOver) return;
+  if(!collide(cur.x-1, cur.y, cur.shape)) cur.x--;
+  drawBoard();
+}
+
+function moveRight(){
+  if(gameOver) return;
+  if(!collide(cur.x+1, cur.y, cur.shape)) cur.x++;
+  drawBoard();
+}
+
+function rotate(){
+  if(gameOver) return;
+  let s = cur.shape;
+  let w = s[0].length, h = s.length;
+  let rotated = [];
+  for(let x=0;x<w;x++){
+    rotated[x] = [];
+    for(let y=0;y<h;y++){
+      rotated[x][y] = s[h-1-y][x];
+    }
+  }
+  if(!collide(cur.x, cur.y, rotated)){
+    cur.shape = rotated;
+  }else{
+    if(!collide(cur.x+1, cur.y, rotated)){ cur.x++; cur.shape = rotated; }
+    else if(!collide(cur.x-1, cur.y, rotated)){ cur.x--; cur.shape = rotated; }
+  }
+  drawBoard();
+}
+
+function dropFast(){
+  if(gameOver) return;
+  while(!collide(cur.x, cur.y+1, cur.shape)) cur.y++;
+  lock();
+  drawBoard();
+}
+
+function lock(){
+  merge();
+  clearLines();
+  newPiece();
+}
+
+function swapHold(){
+  if(gameOver || !canHold) return;
+  if(!hold){
+    hold = JSON.parse(JSON.stringify(cur));
+    cur = next;
+    next = randShape();
+  }else{
+    [hold, cur] = [cur, JSON.parse(JSON.stringify(hold))];
+    cur.x = Math.floor(COL/2)-1; cur.y = 0;
+  }
+  canHold = false;
+  drawHold(); drawNext(); drawBoard();
+}
+
+function useClear(){
+  if(gameOver || itemClear<1) return;
+  itemClear--;
+  for(let r=0;r<ROW;r++) board[r] = Array(COL).fill(0);
+  updateUI(); saveGame(); drawBoard();
+}
+
+function buyClear(){
+  if(coin>=100){
+    coin-=100; itemClear++;
+    updateUI(); saveGame();
+  }
+}
+
+// ======================================
+// 开始与重开
+// ======================================
+function startGame(){
+  nickname = document.getElementById('nickInput').value.trim();
+  if(!nickname) return;
+  document.getElementById('welcome').style.display = 'none';
+  if(nickname==='老三'){
+    document.getElementById('adminPanel').style.display = 'block';
+  }
+  saveGame();
+  resetGameState();
+  gameLoop();
+}
+
+function restartGame(){
+  document.getElementById('gameOver').style.display = 'none';
+  resetGameState();
+}
+
+// ======================================
+// 兑换码与管理员
+// ======================================
+function generateCDK(){
+  let t = document.getElementById('itemType').value.trim();
+  if(!t) return;
+  let suf = Math.floor(1000+Math.random()*9000);
+  document.getElementById('codeText').textContent = t+'_'+suf;
+}
+
+function copyCode(){
+  let c = document.getElementById('codeText').textContent;
+  if(c) navigator.clipboard.writeText(c);
+}
+
+function redeemCDK(){
+  let code = document.getElementById('cdkInput').value.trim();
+  if(!code || usedCDK.has(code)) return;
+  usedCDK.add(code);
+  let [type] = code.split('_');
+  if(type==='clear') itemClear++;
+  if(type==='coin100') coin+=100;
+  if(type==='coin300') coin+=300;
+  updateUI();
+  saveGame();
+  document.getElementById('cdkInput').value = '';
+}
+
+// ======================================
+// 主循环
+// ======================================
+function gameLoop(){
+  if(!gameOver) moveDown();
+  setTimeout(gameLoop, 550);
+}
+
+// 启动时加载存档
+loadSave();
+if(nickname){
+  document.getElementById('welcome').style.display = 'none';
+  if(nickname==='老三') document.getElementById('adminPanel').style.display = 'block';
+  resetGameState();
+  gameLoop();
+}
+</script>
+</body>
+</html>
